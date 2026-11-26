@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NTBINH — Web Renderer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root {
+  --bg:       #080a0f;
+  --s1:       #0f1117;
+  --s2:       #161920;
+  --s3:       #1e2029;
+  --border:   #252830;
+  --accent:   #5b8eff;
+  --accent2:  #a78bfa;
+  --text:     #e2e6f0;
+  --text2:    #7e8a9e;
+  --text3:    #3e4556;
+  --danger:   #ff4f6a;
+  --success:  #34d399;
+  --warn:     #fbbf24;
+  --r:        9px;
+  --font:     'Space Grotesk',system-ui,sans-serif;
+  --mono:     'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.6}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+/* ══════════════════ AUTH ══════════════════ */
+#auth{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;align-items:center;justify-content:center}
+.abox{width:400px;max-width:94vw;background:var(--s1);border:1px solid var(--border);border-radius:16px;padding:40px 36px 34px}
+.alogo{font-size:30px;font-weight:700;letter-spacing:-1.5px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:3px}
+.asub{color:var(--text2);font-size:13px;margin-bottom:28px}
+.atabs{display:flex;gap:3px;background:var(--s2);border-radius:8px;padding:3px;margin-bottom:24px}
+.atab{flex:1;padding:8px;border:none;background:transparent;color:var(--text2);font-family:var(--font);font-size:13px;font-weight:500;border-radius:6px;cursor:pointer;transition:all .15s}
+.atab.on{background:var(--accent);color:#fff}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:5px;letter-spacing:.6px;text-transform:uppercase}
+.field input{width:100%;padding:10px 13px;background:var(--s2);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-family:var(--font);font-size:14px;outline:none;transition:border-color .15s}
+.field input:focus{border-color:var(--accent)}
+.btn-pri{width:100%;padding:11px;border:none;background:linear-gradient(135deg,var(--accent),#4a7de8);color:#fff;font-family:var(--font);font-size:14px;font-weight:600;border-radius:var(--r);cursor:pointer;transition:opacity .15s;margin-top:6px}
+.btn-pri:hover{opacity:.88}
+.aerr{color:var(--danger);font-size:12px;margin-top:10px;min-height:16px}
+
+/* ══════════════════ APP ══════════════════ */
+#app{display:none;height:100vh;flex-direction:column}
+#app.on{display:flex}
+
+/* header */
+.hdr{display:flex;align-items:center;gap:14px;padding:0 18px;height:50px;background:var(--s1);border-bottom:1px solid var(--border);flex-shrink:0}
+.hlogo{font-size:16px;font-weight:700;letter-spacing:-.5px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hpill{font-size:10px;font-weight:600;padding:2px 8px;background:var(--s2);border:1px solid var(--border);border-radius:20px;color:var(--text3);letter-spacing:.5px}
+.hsp{flex:1}
+.havatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0}
+.btn-sm{padding:5px 13px;border:1px solid var(--border);background:transparent;color:var(--text2);font-family:var(--font);font-size:12px;font-weight:500;border-radius:6px;cursor:pointer;transition:all .15s}
+.btn-sm:hover{border-color:var(--accent);color:var(--accent)}
+.btn-sm.d:hover{border-color:var(--danger);color:var(--danger)}
+
+/* body */
+.body{display:flex;flex:1;overflow:hidden}
+
+/* ── LEFT: project list ── */
+.plist{width:200px;flex-shrink:0;background:var(--s1);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.plist-top{padding:12px 10px 10px;border-bottom:1px solid var(--border)}
+.sec-label{font-size:10px;font-weight:600;color:var(--text3);letter-spacing:.8px;text-transform:uppercase;margin-bottom:8px}
+.upload-btn{width:100%;padding:9px;border:1.5px dashed var(--border);background:transparent;color:var(--text2);font-family:var(--font);font-size:12px;font-weight:500;border-radius:var(--r);cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:7px;position:relative}
+.upload-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(91,142,255,.06)}
+.upload-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.plist-items{flex:1;overflow-y:auto;padding:8px 6px}
+.proj-item{padding:8px 10px;border-radius:7px;cursor:pointer;transition:background .12s;border:1px solid transparent;margin-bottom:2px}
+.proj-item:hover{background:var(--s2)}
+.proj-item.on{background:rgba(91,142,255,.12);border-color:rgba(91,142,255,.28)}
+.proj-name{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.proj-name .ico{font-size:14px}
+.proj-meta{font-size:10px;color:var(--text3);margin-top:1px}
+.proj-del{float:right;font-size:12px;color:var(--text3);background:none;border:none;cursor:pointer;padding:0 2px;opacity:0;transition:opacity .12s}
+.proj-item:hover .proj-del{opacity:1}
+.proj-del:hover{color:var(--danger)}
+.empty-p{padding:20px 10px;text-align:center;color:var(--text3);font-size:12px}
+
+/* ── MIDDLE: file tree ── */
+.ftree{width:200px;flex-shrink:0;background:var(--s2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.ftree-top{padding:12px 10px 10px;border-bottom:1px solid var(--border)}
+.ftree-name{font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+.ftree-cnt{font-size:10px;color:var(--text3)}
+.ftree-items{flex:1;overflow-y:auto;padding:6px 4px}
+.tree-folder{padding:5px 8px;font-size:11px;font-weight:600;color:var(--text3);letter-spacing:.4px;cursor:pointer;user-select:none;display:flex;align-items:center;gap:5px}
+.tree-folder.open .farrow{transform:rotate(90deg)}
+.farrow{display:inline-block;transition:transform .15s;font-size:9px}
+.tree-children{padding-left:14px}
+.tree-file{padding:5px 8px;border-radius:6px;cursor:pointer;font-size:12px;transition:background .1s;display:flex;align-items:center;gap:7px;border:1px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree-file:hover{background:var(--s3)}
+.tree-file.on{background:rgba(91,142,255,.14);border-color:rgba(91,142,255,.25)}
+.ficon{font-size:13px;flex-shrink:0}
+.empty-tree{padding:20px 10px;text-align:center;color:var(--text3);font-size:12px}
+
+/* ── RIGHT: main ── */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.toolbar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--s1);border-bottom:1px solid var(--border);flex-shrink:0}
+.tpath{font-family:var(--mono);font-size:11px;color:var(--text2);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpath.empty{color:var(--text3);font-family:var(--font)}
+.vtabs{display:flex;gap:2px;background:var(--s2);border-radius:6px;padding:2px}
+.vtab{padding:5px 12px;border:none;background:transparent;color:var(--text2);font-family:var(--font);font-size:12px;font-weight:500;border-radius:4px;cursor:pointer;transition:all .12s}
+.vtab.on{background:var(--s1);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.btn-ic{padding:5px 11px;border:1px solid var(--border);background:transparent;color:var(--text2);font-family:var(--mono);font-size:11px;border-radius:6px;cursor:pointer;transition:all .12s}
+.btn-ic:hover{border-color:var(--accent);color:var(--accent)}
+
+.pane{flex:1;display:none;overflow:hidden}
+.pane.on{display:flex;flex-direction:column}
+#preview-frame{flex:1;border:none;background:#fff}
+.code-wrap{flex:1;overflow:auto;background:var(--s1);padding:20px 24px}
+.code-pre{font-family:var(--mono);font-size:12.5px;line-height:1.7;color:var(--text);white-space:pre;min-height:100%}
+
+/* welcome */
+.welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text3);text-align:center;padding:40px}
+.wlogo{font-size:52px;font-weight:700;letter-spacing:-2px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;opacity:.25;margin-bottom:12px}
+.wtxt{font-size:14px;color:var(--text3);max-width:280px;line-height:1.7}
+.wstep{display:flex;align-items:center;gap:10px;margin-top:16px;text-align:left;font-size:12px}
+.wn{width:20px;height:20px;border-radius:50%;background:var(--s2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--text3);flex-shrink:0}
+
+/* loading overlay inside pane */
+.loading{position:absolute;inset:0;background:rgba(8,10,15,.7);display:flex;align-items:center;justify-content:center;z-index:10;backdrop-filter:blur(2px)}
+.spinner{width:28px;height:28px;border:2.5px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* toast */
+.toast{position:fixed;bottom:22px;right:22px;z-index:999;background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:11px 16px;font-size:13px;color:var(--text);box-shadow:0 8px 32px rgba(0,0,0,.5);transform:translateY(70px);opacity:0;transition:transform .2s,opacity .2s;max-width:300px}
+.toast.on{transform:translateY(0);opacity:1}
+.toast.ok{border-left:3px solid var(--success)}
+.toast.err{border-left:3px solid var(--danger)}
+.toast.info{border-left:3px solid var(--accent)}
+
+/* modal */
+.mbg{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center}
+.mbg.on{display:flex}
+.modal{background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:26px 28px;width:400px;max-width:94vw}
+.mtitle{font-size:15px;font-weight:600;margin-bottom:5px}
+.msub{font-size:13px;color:var(--text2);margin-bottom:18px}
+.mactions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.btn-cancel{padding:8px 18px;border:1px solid var(--border);background:transparent;color:var(--text2);font-family:var(--font);font-size:13px;border-radius:8px;cursor:pointer}
+.btn-conf{padding:8px 18px;border:none;background:var(--danger);color:#fff;font-family:var(--font);font-size:13px;font-weight:600;border-radius:8px;cursor:pointer}
+.merr{color:var(--danger);font-size:12px;margin-top:8px;min-height:14px}
+
+/* progress bar */
+.prog-bar{width:100%;height:3px;background:var(--border);border-radius:2px;margin-top:14px;overflow:hidden;display:none}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;transition:width .2s}
+</style>
+</head>
+<body>
+
+<!-- ── AUTH ── -->
+<div id="auth">
+  <div class="abox">
+    <div class="alogo">NTBINH</div>
+    <div class="asub">Web Renderer — đăng nhập để tiếp tục</div>
+    <div class="atabs">
+      <button class="atab on" onclick="switchTab('login')">Đăng nhập</button>
+      <button class="atab" onclick="switchTab('reg')">Tạo tài khoản</button>
+    </div>
+
+    <div id="form-login">
+      <div class="field"><label>Tên đăng nhập</label><input id="l-u" type="text" placeholder="ntbinh" autocomplete="username"></div>
+      <div class="field"><label>Mật khẩu</label><input id="l-p" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+      <button class="btn-pri" onclick="doLogin()">Đăng nhập</button>
+    </div>
+
+    <div id="form-reg" style="display:none">
+      <div class="field"><label>Tên đăng nhập</label><input id="r-u" type="text" placeholder="ntbinh" autocomplete="username"></div>
+      <div class="field"><label>Email</label><input id="r-e" type="email" placeholder="you@email.com"></div>
+      <div class="field"><label>Mật khẩu</label><input id="r-p" type="password" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password"></div>
+      <div class="field"><label>Xác nhận mật khẩu</label><input id="r-p2" type="password" placeholder="••••••••"></div>
+      <button class="btn-pri" onclick="doRegister()">Tạo tài khoản</button>
+    </div>
+    <div class="aerr" id="aerr"></div>
+  </div>
+</div>
+
+<!-- ── APP ── -->
+<div id="app">
+  <div class="hdr">
+    <div class="hlogo">NTBINH</div>
+    <div class="hpill">ZIP RENDERER</div>
+    <div class="hsp"></div>
+    <div class="havatar" id="h-av">?</div>
+    <span id="h-name" style="font-size:13px;font-weight:500;color:var(--text2)"></span>
+    <button class="btn-sm" onclick="openSettings()">Cài đặt</button>
+    <button class="btn-sm d" onclick="$('#logout-modal').classList.add('on')">Đăng xuất</button>
+  </div>
+
+  <div class="body">
+    <!-- project list -->
+    <div class="plist">
+      <div class="plist-top">
+        <div class="sec-label">Dự án</div>
+        <button class="upload-btn" id="upload-btn">
+          <input type="file" id="zip-input" accept=".zip" multiple onchange="handleZip(this.files)">
+          <span>⬆</span> Upload .zip
+        </button>
+        <div class="prog-bar" id="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+      </div>
+      <div class="plist-items" id="proj-list">
+        <div class="empty-p" id="proj-empty">Chưa có dự án.<br>Upload file .zip để bắt đầu.</div>
+      </div>
+    </div>
+
+    <!-- file tree -->
+    <div class="ftree">
+      <div class="ftree-top">
+        <div class="ftree-name" id="tree-proj-name">—</div>
+        <div class="ftree-cnt" id="tree-cnt"></div>
+      </div>
+      <div class="ftree-items" id="ftree-items">
+        <div class="empty-tree">Chọn dự án để xem cấu trúc file.</div>
+      </div>
+    </div>
+
+    <!-- main viewer -->
+    <div class="main">
+      <div class="toolbar">
+        <div class="tpath empty" id="tpath">Chọn file để xem</div>
+        <div class="vtabs">
+          <button class="vtab on" onclick="setView('preview')">Preview</button>
+          <button class="vtab" onclick="setView('code')">Code</button>
+        </div>
+        <button class="btn-ic" id="btn-ref" onclick="reloadPreview()" style="display:none">↺</button>
+        <button class="btn-ic" id="btn-dl" onclick="downloadActive()" style="display:none">↓ Tải</button>
+      </div>
+
+      <div class="pane on" id="pane-welcome">
+        <div class="welcome">
+          <div class="wlogo">NTB</div>
+          <div class="wtxt">Upload file <strong>.zip</strong> chứa project web — renderer sẽ giải nén và hiển thị ngay.</div>
+          <div class="wstep"><div class="wn">1</div><span>Upload .zip ở cột trái</span></div>
+          <div class="wstep"><div class="wn">2</div><span>Chọn dự án</span></div>
+          <div class="wstep"><div class="wn">3</div><span>Click file trong cây thư mục</span></div>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-preview" style="position:relative">
+        <iframe id="preview-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-modals" style="flex:1;border:none;background:#fff"></iframe>
+      </div>
+
+      <div class="pane" id="pane-code">
+        <div class="code-wrap"><pre class="code-pre" id="code-pre"></pre></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- logout modal -->
+<div class="mbg" id="logout-modal">
+  <div class="modal">
+    <div class="mtitle">Đăng xuất khỏi NTBINH?</div>
+    <div class="msub">Dự án và file sẽ được lưu lại cho lần đăng nhập sau.</div>
+    <div class="mactions">
+      <button class="btn-cancel" onclick="$('#logout-modal').classList.remove('on')">Hủy</button>
+      <button class="btn-conf" onclick="doLogout()">Đăng xuất</button>
+    </div>
+  </div>
+</div>
+
+<!-- settings modal -->
+<div class="mbg" id="settings-modal">
+  <div class="modal">
+    <div class="mtitle">Cài đặt tài khoản</div>
+    <div class="msub" id="s-info"></div>
+    <div class="field"><label>Mật khẩu mới</label><input id="s-p1" type="password" placeholder="Tối thiểu 6 ký tự"></div>
+    <div class="field"><label>Xác nhận</label><input id="s-p2" type="password" placeholder="Nhập lại"></div>
+    <div class="merr" id="s-err"></div>
+    <div class="mactions">
+      <button class="btn-cancel" onclick="$('#settings-modal').classList.remove('on')">Đóng</button>
+      <button class="btn-pri" style="width:auto;padding:8px 20px;margin:0" onclick="changePass()">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- delete project modal -->
+<div class="mbg" id="del-modal">
+  <div class="modal">
+    <div class="mtitle">Xóa dự án?</div>
+    <div class="msub" id="del-msg"></div>
+    <div class="mactions">
+      <button class="btn-cancel" onclick="$('#del-modal').classList.remove('on')">Hủy</button>
+      <button class="btn-conf" onclick="confirmDel()">Xóa</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── UTILS ──
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+
+// ── STORAGE ──
+const K_USERS   = 'ntb_users';
+const K_SESSION = 'ntb_sess';
+const K_PROJ    = u => `ntb_proj_${u}`;
+
+function getUsers(){ try{ return JSON.parse(localStorage.getItem(K_USERS)||'{}') }catch{ return {} } }
+function saveUsers(u){ localStorage.setItem(K_USERS, JSON.stringify(u)) }
+function getProjects(u){ try{ return JSON.parse(localStorage.getItem(K_PROJ(u))||'[]') }catch{ return [] } }
+function saveProjects(){ if(cu) localStorage.setItem(K_PROJ(cu), JSON.stringify(projects)) }
+
+// ── STATE ──
+let cu = null;           // current username
+let projects = [];       // [{id, name, files:[{path,content,size,binary}], ts, totalFiles}]
+let activeProj = null;   // project id
+let activeFile = null;   // file path
+let activeView = 'preview';
+let pendingDel = null;
+
+// ── TOAST ──
+let tTimer;
+function toast(msg, type='ok'){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = `toast ${type} on`;
+  clearTimeout(tTimer);
+  tTimer = setTimeout(()=>el.classList.remove('on'), 3000);
+}
+
+// ── AUTH ──
+function switchTab(t){
+  $$('.atab').forEach((el,i)=>el.classList.toggle('on',(t==='login'&&i===0)||(t==='reg'&&i===1)));
+  $('#form-login').style.display = t==='login' ? '' : 'none';
+  $('#form-reg').style.display   = t==='reg'   ? '' : 'none';
+  $('#aerr').textContent = '';
+}
+function aerr(m){ $('#aerr').textContent = m }
+
+function doLogin(){
+  const u=$('#l-u').value.trim(), p=$('#l-p').value;
+  if(!u||!p) return aerr('Nhập đầy đủ thông tin.');
+  const users=getUsers();
+  if(!users[u]) return aerr('Tài khoản không tồn tại.');
+  if(users[u].pass !== btoa(p)) return aerr('Sai mật khẩu.');
+  loginOk(u);
+}
+
+function doRegister(){
+  const u=$('#r-u').value.trim(), e=$('#r-e').value.trim(), p=$('#r-p').value, p2=$('#r-p2').value;
+  if(!u||!e||!p) return aerr('Nhập đầy đủ thông tin.');
+  if(!/^[a-zA-Z0-9_]{3,20}$/.test(u)) return aerr('Username: chữ, số, _ (3–20 ký tự).');
+  if(p.length<6) return aerr('Mật khẩu tối thiểu 6 ký tự.');
+  if(p!==p2) return aerr('Mật khẩu không khớp.');
+  const users=getUsers();
+  if(users[u]) return aerr('Username đã tồn tại.');
+  users[u]={ pass:btoa(p), email:e, created:Date.now() };
+  saveUsers(users);
+  toast('Tạo tài khoản thành công!');
+  $('#l-u').value=u; $('#l-p').value='';
+  switchTab('login');
+}
+
+function loginOk(username){
+  cu = username;
+  localStorage.setItem(K_SESSION, username);
+  $('#auth').style.display = 'none';
+  $('#app').classList.add('on');
+  $('#h-av').textContent = username[0].toUpperCase();
+  $('#h-name').textContent = username;
+  projects = getProjects(username);
+  renderProjList();
+  toast(`Chào mừng trở lại, ${username} 👋`);
+}
+
+function checkSession(){
+  const s = localStorage.getItem(K_SESSION);
+  if(!s) return;
+  const users = getUsers();
+  if(users[s]) loginOk(s);
+}
+
+function doLogout(){
+  localStorage.removeItem(K_SESSION);
+  location.reload();
+}
+
+// ── SETTINGS ──
+function openSettings(){
+  const u=getUsers()[cu];
+  $('#s-info').textContent = `📧 ${u.email}  ·  Thành viên từ ${new Date(u.created).toLocaleDateString('vi-VN')}`;
+  $('#s-p1').value=''; $('#s-p2').value=''; $('#s-err').textContent='';
+  $('#settings-modal').classList.add('on');
+}
+function changePass(){
+  const p1=$('#s-p1').value, p2=$('#s-p2').value;
+  if(!p1) return $('#s-err').textContent='Nhập mật khẩu mới.';
+  if(p1.length<6) return $('#s-err').textContent='Tối thiểu 6 ký tự.';
+  if(p1!==p2) return $('#s-err').textContent='Mật khẩu không khớp.';
+  const users=getUsers(); users[cu].pass=btoa(p1); saveUsers(users);
+  toast('Đổi mật khẩu thành công!');
+  $('#settings-modal').classList.remove('on');
+}
+
+// ── ZIP UPLOAD ──
+const TEXT_EXT = new Set(['html','htm','css','js','ts','json','xml','svg','txt','md','yaml','yml','ini','env','sh','py','php','rb','rs','go','c','cpp','h','java','cs','scss','sass','less','vue','jsx','tsx']);
+const IMG_EXT  = new Set(['png','jpg','jpeg','gif','webp','ico','bmp','tiff','avif']);
+
+function extOf(name){ return name.split('.').pop().toLowerCase() }
+function isText(name){ return TEXT_EXT.has(extOf(name)) }
+function isImg(name){ return IMG_EXT.has(extOf(name)) }
+function isBin(name){ return !isText(name) }
+function fmtSize(b){ return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB' }
+
+function fileIcon(name){
+  const e=extOf(name);
+  if(['html','htm'].includes(e)) return '🌐';
+  if(e==='css') return '🎨';
+  if(['js','ts','jsx','tsx'].includes(e)) return '⚡';
+  if(e==='json') return '📋';
+  if(e==='svg') return '🖼️';
+  if(IMG_EXT.has(e)) return '🖼️';
+  if(['md','txt'].includes(e)) return '📝';
+  if(['py','rb','go','rs','c','cpp','cs','java','php'].includes(e)) return '🔧';
+  if(['sh','bash','zsh'].includes(e)) return '🖥️';
+  return '📄';
+}
+
+async function handleZip(fileList){
+  const files = Array.from(fileList);
+  if(!files.length) return;
+  $('#zip-input').value='';
+
+  const prog=$('#prog-bar'), fill=$('#prog-fill');
+  prog.style.display='block';
+
+  for(let i=0;i<files.length;i++){
+    const f = files[i];
+    fill.style.width = Math.round((i/files.length)*100)+'%';
+    if(!f.name.endsWith('.zip')){ toast(`Bỏ qua: ${f.name} (không phải .zip)`, 'err'); continue; }
+
+    try {
+      const zip = await JSZip.loadAsync(f);
+      const entries = [];
+      const pName = f.name.replace(/\.zip$/i,'');
+
+      // collect all entries
+      const promises = [];
+      zip.forEach((relPath, entry)=>{
+        if(entry.dir) return;
+        // skip macOS junk
+        if(relPath.includes('__MACOSX') || relPath.startsWith('.')) return;
+        promises.push((async()=>{
+          try {
+            const ext = extOf(relPath);
+            let content, binary=false;
+            if(isText(relPath)){
+              content = await entry.async('string');
+            } else if(IMG_EXT.has(ext)){
+              const ab = await entry.async('base64');
+              const mime = ext==='svg'?'image/svg+xml':
+                           ext==='ico'?'image/x-icon':
+                           `image/${ext==='jpg'?'jpeg':ext}`;
+              content = `data:${mime};base64,${ab}`;
+              binary = true;
+            } else {
+              // binary non-image: skip content, store placeholder
+              content = null; binary = true;
+            }
+            const size = entry._data?.uncompressedSize || 0;
+            entries.push({ path: relPath, content, size, binary });
+          } catch(e){ /* skip bad entry */ }
+        })());
+      });
+
+      await Promise.all(promises);
+      entries.sort((a,b)=>a.path.localeCompare(b.path));
+
+      const proj = {
+        id: Date.now()+'_'+Math.random().toString(36).slice(2,7),
+        name: pName,
+        files: entries,
+        totalFiles: entries.length,
+        ts: Date.now(),
+        zipSize: f.size
+      };
+
+      // remove existing same name
+      projects = projects.filter(p=>p.name!==pName);
+      projects.unshift(proj);
+      saveProjects();
+      renderProjList();
+      selectProject(proj.id);
+      toast(`✓ ${pName} — ${entries.length} files`);
+    } catch(e){
+      toast(`Lỗi đọc ${f.name}: ${e.message}`, 'err');
+    }
+  }
+
+  fill.style.width='100%';
+  setTimeout(()=>{ prog.style.display='none'; fill.style.width='0%'; }, 600);
+}
+
+// ── PROJECT LIST ──
+function renderProjList(){
+  const list = $('#proj-list');
+  list.querySelectorAll('.proj-item').forEach(el=>el.remove());
+  const empty = $('#proj-empty');
+  if(!projects.length){ empty.style.display=''; return; }
+  empty.style.display='none';
+  projects.forEach(p=>{
+    const el = document.createElement('div');
+    el.className = 'proj-item'+(activeProj===p.id?' on':'');
+    el.dataset.id = p.id;
+    el.innerHTML = `
+      <button class="proj-del" title="Xóa" onclick="askDel(event,'${p.id}','${esc(p.name)}')">✕</button>
+      <div class="proj-name"><span class="ico">📦</span>${esc(p.name)}</div>
+      <div class="proj-meta">${p.totalFiles} files · ${fmtSize(p.zipSize||0)}</div>
+    `;
+    el.onclick = e=>{ if(!e.target.classList.contains('proj-del')) selectProject(p.id); };
+    list.appendChild(el);
+  });
+}
+
+function selectProject(id){
+  activeProj = id;
+  activeFile = null;
+  const proj = projects.find(p=>p.id===id);
+  if(!proj) return;
+
+  renderProjList();
+  $('#tree-proj-name').textContent = proj.name;
+  $('#tree-cnt').textContent = `${proj.totalFiles} files`;
+  buildFileTree(proj);
+  showWelcome();
+
+  // auto-open index.html if exists
+  const index = proj.files.find(f=>
+    f.path.toLowerCase()==='index.html' ||
+    f.path.toLowerCase().endsWith('/index.html') &&
+    f.path.split('/').length <= 2
+  );
+  if(index) openFile(index.path);
+}
+
+// ── FILE TREE ──
+function buildFileTree(proj){
+  const container = $('#ftree-items');
+  container.innerHTML = '';
+
+  // Build tree structure
+  const tree = {}; // folder -> [items]
+  proj.files.forEach(f=>{
+    const parts = f.path.split('/');
+    if(parts.length===1){
+      if(!tree['']) tree['']=[];
+      tree[''].push({ name:parts[0], path:f.path, isFile:true, file:f });
+    } else {
+      // group by top-level folder
+      const folder = parts[0];
+      if(!tree[folder]) tree[folder]=[];
+      tree[folder].push({ name:parts.slice(1).join('/'), path:f.path, isFile:true, file:f });
+    }
+  });
+
+  // root files first
+  if(tree['']) {
+    tree[''].forEach(item=>{
+      container.appendChild(makeFileNode(item.file));
+    });
+  }
+
+  // folders
+  Object.keys(tree).filter(k=>k!=='').sort().forEach(folder=>{
+    const foldEl = document.createElement('div');
+    foldEl.className = 'tree-folder open';
+    foldEl.innerHTML = `<span class="farrow">▶</span>${folder}/`;
+    const children = document.createElement('div');
+    children.className = 'tree-children';
+    foldEl.onclick = ()=>{
+      foldEl.classList.toggle('open');
+      children.style.display = foldEl.classList.contains('open') ? '' : 'none';
+    };
+    // recursively build sub-tree
+    buildSubTree(children, proj, folder, tree[folder]);
+    container.appendChild(foldEl);
+    container.appendChild(children);
+  });
+}
+
+function buildSubTree(container, proj, basePath, items){
+  // group items into sub-folders and files
+  const subFolders = {}, rootFiles = [];
+  items.forEach(item=>{
+    const parts = item.name.split('/');
+    if(parts.length===1){
+      rootFiles.push(item);
+    } else {
+      const sub = parts[0];
+      if(!subFolders[sub]) subFolders[sub]=[];
+      subFolders[sub].push({ name:parts.slice(1).join('/'), path:item.path, isFile:true, file:item.file });
+    }
+  });
+
+  rootFiles.forEach(item=>container.appendChild(makeFileNode(item.file)));
+  Object.keys(subFolders).sort().forEach(sub=>{
+    const foldEl = document.createElement('div');
+    foldEl.className = 'tree-folder open';
+    foldEl.innerHTML = `<span class="farrow">▶</span>${sub}/`;
+    const children = document.createElement('div');
+    children.className = 'tree-children';
+    foldEl.onclick = e=>{ e.stopPropagation(); foldEl.classList.toggle('open'); children.style.display=foldEl.classList.contains('open')?'':'none'; };
+    buildSubTree(children, proj, basePath+'/'+sub, subFolders[sub]);
+    container.appendChild(foldEl);
+    container.appendChild(children);
+  });
+}
+
+function makeFileNode(f){
+  const el = document.createElement('div');
+  el.className = 'tree-file'+(activeFile===f.path?' on':'');
+  el.dataset.path = f.path;
+  const fname = f.path.split('/').pop();
+  el.innerHTML = `<span class="ficon">${fileIcon(fname)}</span><span style="overflow:hidden;text-overflow:ellipsis">${esc(fname)}</span>`;
+  el.onclick = ()=>openFile(f.path);
+  return el;
+}
+
+// ── FILE OPEN ──
+function openFile(path){
+  const proj = projects.find(p=>p.id===activeProj);
+  if(!proj) return;
+  const f = proj.files.find(x=>x.path===path);
+  if(!f) return;
+
+  activeFile = path;
+  // update tree highlight
+  $$('.tree-file').forEach(el=>el.classList.toggle('on', el.dataset.path===path));
+
+  $('#tpath').textContent = path;
+  $('#tpath').classList.remove('empty');
+  $('#btn-ref').style.display = '';
+  $('#btn-dl').style.display = '';
+
+  if(activeView==='preview') renderPreview(proj, f);
+  else renderCode(f);
+}
+
+function renderPreview(proj, f){
+  $('#pane-welcome').classList.remove('on');
+  $('#pane-code').classList.remove('on');
+  $('#pane-preview').classList.add('on');
+
+  const frame = $('#preview-frame');
+  const ext = extOf(f.path);
+
+  if(['html','htm'].includes(ext)){
+    // rewrite relative URLs in HTML to use blob: or data: for same-project assets
+    let html = f.content || '';
+    html = rewriteHTML(html, proj, f.path);
+    frame.srcdoc = html;
+  } else if(IMG_EXT.has(ext)){
+    if(f.binary && f.content){
+      frame.srcdoc = `<html><body style="margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#111"><img src="${f.content}" style="max-width:100%;max-height:100vh;object-fit:contain"></body></html>`;
+    } else {
+      frame.srcdoc = '<html><body style="padding:20px;font-family:sans-serif;color:#666">Image không tải được.</body></html>';
+    }
+  } else if(ext==='svg'){
+    frame.srcdoc = `<html><body style="margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f4f4f4">${f.content||''}</body></html>`;
+  } else if(ext==='css'){
+    frame.srcdoc = `<html><head><style>${f.content||''}</style></head><body style="padding:20px;font-family:sans-serif;font-size:13px;color:#333"><p style="color:#888;margin-bottom:12px">CSS — xem source trong tab Code</p><pre style="background:#f4f4f4;padding:12px;border-radius:6px;font-size:12px;overflow:auto;white-space:pre-wrap">${esc(f.content||'')}</pre></body></html>`;
+  } else if(f.binary){
+    frame.srcdoc = `<html><body style="padding:40px;font-family:sans-serif;color:#888;text-align:center"><p>File nhị phân — không thể preview.</p></body></html>`;
+  } else {
+    frame.srcdoc = `<html><body style="margin:0;padding:24px;font-family:'JetBrains Mono',monospace;font-size:13px;background:#111;color:#e8eaf0;white-space:pre-wrap">${esc(f.content||'')}</body></html>`;
+  }
+}
+
+function rewriteHTML(html, proj, basePath){
+  // Build a map of project file path -> data URL
+  const baseDir = basePath.includes('/') ? basePath.split('/').slice(0,-1).join('/') : '';
+  
+  // Replace src="..." and href="..." with data URLs where we have the file
+  html = html.replace(/(src|href)=["']([^"'#?]+)["']/g, (match, attr, url)=>{
+    if(url.startsWith('http')||url.startsWith('//')||url.startsWith('data:')) return match;
+    // resolve relative path
+    const resolved = resolveRelPath(baseDir, url);
+    const pf = proj.files.find(f=>f.path===resolved);
+    if(!pf || pf.content===null) return match;
+    if(pf.binary && pf.content) return `${attr}="${pf.content}"`;
+    if(!pf.binary){
+      const mime = getMime(pf.path);
+      const b64 = btoa(unescape(encodeURIComponent(pf.content)));
+      return `${attr}="data:${mime};base64,${b64}"`;
+    }
+    return match;
+  });
+  return html;
+}
+
+function resolveRelPath(base, rel){
+  const parts = base ? base.split('/') : [];
+  rel.split('/').forEach(seg=>{
+    if(seg==='..'){ parts.pop(); } else if(seg!=='.'&&seg!=='') { parts.push(seg); }
+  });
+  return parts.join('/');
+}
+
+function getMime(path){
+  const e=extOf(path);
+  const map={ html:'text/html', htm:'text/html', css:'text/css', js:'application/javascript', ts:'application/typescript', json:'application/json', svg:'image/svg+xml', txt:'text/plain', md:'text/markdown', xml:'application/xml', png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', gif:'image/gif', webp:'image/webp', ico:'image/x-icon', woff:'font/woff', woff2:'font/woff2', ttf:'font/ttf', otf:'font/otf' };
+  return map[e]||'application/octet-stream';
+}
+
+function renderCode(f){
+  $('#pane-welcome').classList.remove('on');
+  $('#pane-preview').classList.remove('on');
+  $('#pane-code').classList.add('on');
+  if(f.binary){ $('#code-pre').textContent = '[File nhị phân — không có source text]'; return; }
+  $('#code-pre').textContent = f.content || '';
+}
+
+function showWelcome(){
+  $('#pane-preview').classList.remove('on');
+  $('#pane-code').classList.remove('on');
+  $('#pane-welcome').classList.add('on');
+  $('#tpath').textContent='Chọn file để xem';
+  $('#tpath').classList.add('empty');
+  $('#btn-ref').style.display='none';
+  $('#btn-dl').style.display='none';
+}
+
+function setView(v){
+  activeView=v;
+  $$('.vtab').forEach((t,i)=>t.classList.toggle('on',(v==='preview'&&i===0)||(v==='code'&&i===1)));
+  if(!activeFile||!activeProj) return;
+  const proj=projects.find(p=>p.id===activeProj);
+  const f=proj?.files.find(x=>x.path===activeFile);
+  if(!f) return;
+  if(v==='preview') renderPreview(proj,f);
+  else renderCode(f);
+}
+
+function reloadPreview(){
+  if(!activeFile||!activeProj) return;
+  const proj=projects.find(p=>p.id===activeProj);
+  const f=proj?.files.find(x=>x.path===activeFile);
+  if(f&&activeView==='preview') renderPreview(proj,f);
+}
+
+function downloadActive(){
+  if(!activeFile||!activeProj) return;
+  const proj=projects.find(p=>p.id===activeProj);
+  const f=proj?.files.find(x=>x.path===activeFile);
+  if(!f||f.content===null) return toast('File nhị phân — không tải được.','err');
+  const fname=f.path.split('/').pop();
+  const a=document.createElement('a');
+  if(f.binary){
+    a.href=f.content; // already data:
+  } else {
+    a.href=URL.createObjectURL(new Blob([f.content],{type:getMime(f.path)}));
+  }
+  a.download=fname; a.click();
+  toast(`↓ ${fname}`);
+}
+
+// ── DELETE PROJECT ──
+function askDel(e, id, name){
+  e.stopPropagation();
+  pendingDel=id;
+  $('#del-msg').textContent=`"${name}" và tất cả file sẽ bị xóa vĩnh viễn.`;
+  $('#del-modal').classList.add('on');
+}
+function confirmDel(){
+  if(!pendingDel) return;
+  projects=projects.filter(p=>p.id!==pendingDel);
+  saveProjects();
+  if(activeProj===pendingDel){
+    activeProj=null; activeFile=null;
+    $('#tree-proj-name').textContent='—';
+    $('#tree-cnt').textContent='';
+    $('#ftree-items').innerHTML='<div class="empty-tree">Chọn dự án để xem cấu trúc file.</div>';
+    showWelcome();
+  }
+  renderProjList();
+  pendingDel=null;
+  $('#del-modal').classList.remove('on');
+  toast('Đã xóa dự án.','err');
+}
+
+// ── DRAG & DROP ──
+document.addEventListener('dragover',e=>{ e.preventDefault(); $('#upload-btn').style.borderColor='var(--accent)' });
+document.addEventListener('dragleave',()=>{ $('#upload-btn').style.borderColor='' });
+document.addEventListener('drop',e=>{
+  e.preventDefault(); $('#upload-btn').style.borderColor='';
+  if(cu) handleZip(e.dataTransfer.files);
+});
+
+// ── ENTER KEY ──
+$('#l-p').addEventListener('keydown',e=>e.key==='Enter'&&doLogin());
+$('#l-u').addEventListener('keydown',e=>e.key==='Enter'&&doLogin());
+
+// ── INIT ──
+checkSession();
+</script>
+</body>
+</html>
